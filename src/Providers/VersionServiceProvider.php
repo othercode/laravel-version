@@ -8,6 +8,7 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 use OtherCode\Laravel\Version\Contracts\VersionSource;
+use OtherCode\Laravel\Version\Sources\ConfigVersionSource;
 use OtherCode\Laravel\Version\Sources\EnvVersionSource;
 use OtherCode\Laravel\Version\Sources\FileVersionSource;
 use OtherCode\Laravel\Version\Sources\GitTagVersionSource;
@@ -35,6 +36,7 @@ final class VersionServiceProvider extends ServiceProvider
             return match ($source) {
                 'env' => new EnvVersionSource((string) $config->get('version.env_key', 'version.value')),
                 'git' => new GitTagVersionSource,
+                'config' => new ConfigVersionSource((string) $config->get('version.config_prefix', 'version')),
                 default => new FileVersionSource((string) $config->get('version.file_path', 'VERSION')),
             };
         });

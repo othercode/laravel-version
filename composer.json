@@ -1,6 +1,6 @@
 {
     "name": "othercode/laravel-version",
-    "description": "A tiny port-adapter version resolver for Laravel apps. Pluggable sources: VERSION file, env var, or git tag.",
+    "description": "A tiny port-adapter version resolver for Laravel apps. Pluggable sources: VERSION file, env var, git tag, or config array.",
     "keywords": [
         "laravel",
         "version",
@@ -32,7 +32,10 @@
     "autoload": {
         "psr-4": {
             "OtherCode\\Laravel\\Version\\": "src/"
-        }
+        },
+        "files": [
+            "src/helpers.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
