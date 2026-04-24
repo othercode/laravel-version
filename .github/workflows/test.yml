@@ -1,0 +1,166 @@
+name: Test
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: ["master", "main"]
+  pull_request:
+    types: ["opened", "synchronize", "reopened"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# =============================================================================
+# Job Execution Order:
+#   1. lint + static-analysis (parallel)
+#   2. test (requires lint + static-analysis) — PHP × Laravel matrix
+#   3. ci-success (requires all) — final gate
+# =============================================================================
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # STAGE 1: Static (parallel)
+  # ---------------------------------------------------------------------------
+
+  lint:
+    name: Lint & Style
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+
+      - name: Cache PHP Dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: php-8.3-composer-${{ hashFiles('**/composer.json') }}
+          restore-keys: php-8.3-composer-
+
+      - name: Install PHP Dependencies
+        run: composer install --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
+
+      - name: Check Code Style
+        run: vendor/bin/pint --test
+
+  static-analysis:
+    name: Static Analysis
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+
+      - name: Cache PHP Dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: php-8.3-composer-${{ hashFiles('**/composer.json') }}
+          restore-keys: php-8.3-composer-
+
+      - name: Install PHP Dependencies
+        run: composer install --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
+
+      - name: Run Larastan
+        run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
+  # ---------------------------------------------------------------------------
+  # STAGE 2: Tests (PHP × Laravel matrix)
+  # ---------------------------------------------------------------------------
+
+  test:
+    name: Test (PHP ${{ matrix.php-version }} · Laravel ${{ matrix.laravel }})
+    runs-on: ubuntu-latest
+    needs: [lint, static-analysis]
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ["8.3", "8.4"]
+        laravel: ["11.*", "12.*"]
+        include:
+          - laravel: "11.*"
+            testbench: "9.*"
+          - laravel: "12.*"
+            testbench: "10.*"
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up PHP ${{ matrix.php-version }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache PHP Dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: php-${{ matrix.php-version }}-laravel-${{ matrix.laravel }}-composer-${{ hashFiles('**/composer.json') }}
+          restore-keys: php-${{ matrix.php-version }}-laravel-${{ matrix.laravel }}-composer-
+
+      - name: Validate Composer Manifest
+        run: composer validate --strict
+
+      - name: Pin Laravel & Testbench Versions
+        run: composer require "illuminate/contracts=${{ matrix.laravel }}" "illuminate/support=${{ matrix.laravel }}" "orchestra/testbench=${{ matrix.testbench }}" --no-update --no-interaction
+
+      - name: Install PHP Dependencies
+        run: composer update --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
+
+      - name: Execute Unit & Feature Tests
+        run: vendor/bin/pest --ci
+
+  # ---------------------------------------------------------------------------
+  # STAGE 3: Final Gate
+  # ---------------------------------------------------------------------------
+
+  ci-success:
+    name: CI Success
+    runs-on: ubuntu-latest
+    needs: [lint, static-analysis, test]
+    if: always()
+
+    steps:
+      - name: Check All Jobs
+        run: |
+          echo "===== Job Results ====="
+          echo "Lint:            ${{ needs.lint.result }}"
+          echo "Static Analysis: ${{ needs.static-analysis.result }}"
+          echo "Test:            ${{ needs.test.result }}"
+          echo "======================="
+
+          if [ "${{ needs.lint.result }}" != "success" ]; then
+            echo "❌ Lint failed"
+            exit 1
+          fi
+
+          if [ "${{ needs.static-analysis.result }}" != "success" ]; then
+            echo "❌ Static analysis failed"
+            exit 1
+          fi
+
+          if [ "${{ needs.test.result }}" != "success" ]; then
+            echo "❌ Tests failed"
+            exit 1
+          fi
+
+          echo "✅ All required checks passed!"
