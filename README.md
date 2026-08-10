@@ -1,13 +1,14 @@
 # Laravel Version
 
+[![Test](https://github.com/othercode/laravel-version/actions/workflows/test.yml/badge.svg)](https://github.com/othercode/laravel-version/actions/workflows/test.yml)
+[![PHP](https://img.shields.io/packagist/dependency-v/othercode/laravel-version/php?label=PHP)](https://www.php.net/supported-versions.php)
+[![Laravel](https://img.shields.io/badge/Laravel-12.x%20%7C%2013.x-FF2D20)](https://laravel.com/docs/releases)
+
 A tiny port-adapter version resolver for Laravel apps. Pluggable sources: `VERSION` file, env var, git tag, or config array.
 
 ```
 composer require othercode/laravel-version
 ```
-
-- PHP **^8.3**
-- Laravel **^11.0 || ^12.0**
 
 ## Usage
 
